@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 제안서 생성기</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #4f7cff;
+      --accent-hover: #6b93ff;
+      --text: #e8eaf0;
+      --text-muted: #7a7f9a;
+      --success: #3ecf8e;
+      --error: #ff5b5b;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 24px 40px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    header h1 { font-size: 20px; font-weight: 700; }
+    header span { font-size: 13px; color: var(--text-muted); margin-left: auto; }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      width: 3px; height: 14px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    label { display: block; font-size: 14px; color: var(--text-muted); margin-bottom: 8px; }
+
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    textarea:focus { border-color: var(--accent); }
+
+    .api-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .api-row > div { flex: 1; }
+
+    .columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 720px) {
+      .columns { grid-template-columns: 1fr; }
+      header { padding: 16px 20px; }
+      .container { padding: 24px 16px; }
+    }
+
+    textarea { min-height: 200px; line-height: 1.6; }
+    textarea.small { min-height: 120px; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 12px;
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(79,124,255,0.06);
+    }
+
+    .drop-zone .icon { font-size: 28px; margin-bottom: 8px; }
+    .drop-zone p { margin: 0; }
+    .drop-zone small { font-size: 12px; opacity: 0.6; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    .btn-sm { padding: 8px 16px; font-size: 13px; }
+
+    .generate-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    #output {
+      white-space: pre-wrap;
+      line-height: 1.8;
+      font-size: 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      min-height: 120px;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    #output.placeholder { color: var(--text-muted); font-style: italic; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .badge-generating {
+      background: rgba(79,124,255,0.15);
+      color: var(--accent);
+    }
+
+    .badge-done {
+      background: rgba(62,207,142,0.15);
+      color: var(--success);
+    }
+
+    .badge-error {
+      background: rgba(255,91,91,0.15);
+      color: var(--error);
+    }
+
+    .spinner {
+      width: 12px; height: 12px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .api-key-toggle {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 12px;
+      font-size: 16px;
+    }
+
+    .api-key-toggle:hover { color: var(--text); }
+
+    .input-with-btn {
+      display: flex;
+      align-items: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .input-with-btn:focus-within { border-color: var(--accent); }
+
+    .input-with-btn input {
+      border: none;
+      background: transparent;
+      border-radius: 0;
+      flex: 1;
+    }
+
+    .input-with-btn input:focus { border: none; }
+
+    .save-badge {
+      font-size: 11px;
+      color: var(--success);
+      margin-top: 6px;
+      display: none;
+    }
+
+    .tip {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    #charCount { font-size: 12px; color: var(--text-muted); text-align: right; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">✦</div>
+  <h1>AI 제안서 생성기</h1>
+  <span>Powered by Gemini</span>
+</header>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="card-title">API 설정</div>
+    <label for="apiKey">Google Gemini API Key</label>
+    <div class="input-with-btn">
+      <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" />
+      <button class="api-key-toggle" id="toggleApiKey" title="표시/숨기기">👁</button>
+    </div>
+    <div class="tip">API 키는 브라우저에만 저장되며 외부로 전송되지 않습니다. <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent)">키 발급 →</a></div>
+    <div class="save-badge" id="saveBadge">✓ 저장됨</div>
+    <div style="margin-top:12px">
+      <label>
+        <input type="checkbox" id="saveKey" style="width:auto;margin-right:6px" />
+        이 기기에 API 키 저장 (localStorage)
+      </label>
+    </div>
+  </div>
+
+  <!-- Two columns: template + requirements -->
+  <div class="columns">
+
+    <!-- Template -->
+    <div class="card">
+      <div class="card-title">참고 제안서 양식</div>
+      <div class="drop-zone" id="dropZone">
+        <div class="icon">📄</div>
+        <p>파일을 드래그하거나 클릭하여 업로드</p>
+        <small>.txt · .md 파일 지원</small>
+        <input type="file" id="fileInput" accept=".txt,.md" style="display:none" />
+      </div>
+      <textarea id="template" placeholder="또는 제안서 양식을 직접 붙여넣으세요.&#10;&#10;예시)&#10;1. 프로젝트 개요&#10;2. 추진 배경 및 목적&#10;3. 사업 범위&#10;4. 추진 일정&#10;5. 예산 계획"></textarea>
+      <div id="charCount">0자</div>
+    </div>
+
+    <!-- Requirements -->
+    <div class="card">
+      <div class="card-title">새 제안서 작성 요구사항</div>
+      <label for="projectName">프로젝트 / 사업명</label>
+      <input type="text" id="projectName" placeholder="예: 2025년 AI 기반 고객 서비스 혁신 사업" style="margin-bottom:16px" />
+
+      <label for="client">발주처 / 대상 기관</label>
+      <input type="text" id="client" placeholder="예: OO시청, OO기업" style="margin-bottom:16px" />
+
+      <label for="requirements">추가 요구사항 및 특이사항</label>
+      <textarea id="requirements" class="small" placeholder="예) 예산 5억원, 6개월 기간, AI/ML 기술 활용 필수, 지역 기업 가점 등"></textarea>
+
+      <label style="margin-top:16px">작성 언어</label>
+      <select id="language">
+        <option value="Korean">한국어</option>
+        <option value="English">English</option>
+        <option value="Japanese">日本語</option>
+        <option value="Chinese">中文</option>
+      </select>
+    </div>
+
+  </div>
+
+  <!-- Generate Button -->
+  <div class="generate-row">
+    <button class="btn btn-primary" id="generateBtn" onclick="generate()">
+      <span>✦</span> 제안서 생성
+    </button>
+    <button class="btn btn-secondary" onclick="clearAll()">초기화</button>
+  </div>
+
+  <!-- Output -->
+  <div class="card" id="resultCard">
+    <div class="result-header">
+      <div class="card-title" style="margin-bottom:0">생성된 제안서</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span id="statusBadge" style="display:none"></span>
+        <button class="btn btn-secondary btn-sm" onclick="copyOutput()">복사</button>
+        <button class="btn btn-secondary btn-sm" onclick="downloadOutput()">다운로드</button>
+      </div>
+    </div>
+    <div id="output" class="placeholder">제안서를 생성하면 여기에 표시됩니다.</div>
+  </div>
+
+</div>
+
+<script>
+  const API_KEY_STORAGE = 'gemini_api_key';
+
+  // Load saved key
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem(API_KEY_STORAGE);
+    if (saved) {
+      document.getElementById('apiKey').value = saved;
+      document.getElementById('saveKey').checked = true;
+      document.getElementById('saveBadge').style.display = 'block';
+    }
+  });
+
+  // Toggle visibility
+  document.getElementById('toggleApiKey').addEventListener('click', () => {
+    const input = document.getElementById('apiKey');
+    input.type = input.type === 'password' ? 'text' : 'password';
+  });
+
+  // Save key on change
+  document.getElementById('apiKey').addEventListener('input', () => {
+    const saveKey = document.getElementById('saveKey').checked;
+    const key = document.getElementById('apiKey').value.trim();
+    if (saveKey && key) {
+      localStorage.setItem(API_KEY_STORAGE, key);
+      document.getElementById('saveBadge').style.display = 'block';
+    }
+  });
+
+  document.getElementById('saveKey').addEventListener('change', (e) => {
+    const key = document.getElementById('apiKey').value.trim();
+    if (e.target.checked && key) {
+      localStorage.setItem(API_KEY_STORAGE, key);
+      document.getElementById('saveBadge').style.display = 'block';
+    } else {
+      localStorage.removeItem(API_KEY_STORAGE);
+      document.getElementById('saveBadge').style.display = 'none';
+    }
+  });
+
+  // Char count
+  document.getElementById('template').addEventListener('input', function() {
+    document.getElementById('charCount').textContent = this.value.length.toLocaleString() + '자';
+  });
+
+  // File drop zone
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) readFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) readFile(fileInput.files[0]);
+  });
+
+  function readFile(file) {
+    if (!file.name.match(/\.(txt|md)$/i)) {
+      alert('.txt 또는 .md 파일만 지원합니다.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById('template').value = e.target.result;
+      document.getElementById('charCount').textContent = e.target.result.length.toLocaleString() + '자';
+      dropZone.querySelector('p').textContent = `✓ ${file.name} 불러옴`;
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function setStatus(type, text) {
+    const badge = document.getElementById('statusBadge');
+    badge.style.display = 'inline-flex';
+    badge.className = `status-badge badge-${type}`;
+    badge.innerHTML = type === 'generating'
+      ? `<span class="spinner"></span>${text}`
+      : text;
+  }
+
+  async function generate() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const template = document.getElementById('template').value.trim();
+    const projectName = document.getElementById('projectName').value.trim();
+    const client = document.getElementById('client').value.trim();
+    const requirements = document.getElementById('requirements').value.trim();
+    const language = document.getElementById('language').value;
+
+    if (!apiKey) { alert('API 키를 입력해주세요.'); return; }
+    if (!template) { alert('참고 제안서 양식을 입력해주세요.'); return; }
+    if (!projectName) { alert('프로젝트명을 입력해주세요.'); return; }
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 생성 중...';
+
+    const output = document.getElementById('output');
+    output.classList.remove('placeholder');
+    output.textContent = '';
+    setStatus('generating', '생성 중...');
+
+    const prompt = `당신은 전문 제안서 작성 전문가입니다.
+
+아래의 [참고 양식]을 기반으로, [작성 요구사항]에 맞는 새 제안서를 ${language}로 작성하세요.
+
+## 지침
+- 참고 양식의 구조(목차, 항목 순서, 섹션 구성)를 최대한 유지하세요.
+- 각 항목을 충실하고 구체적으로 작성하세요.
+- 전문적이고 설득력 있는 문체를 사용하세요.
+- 실제 제안서처럼 완성도 있게 작성하세요.
+
+---
+
+## [참고 양식]
+${template}
+
+---
+
+## [작성 요구사항]
+- 프로젝트명: ${projectName}
+${client ? `- 발주처: ${client}` : ''}
+${requirements ? `- 추가 사항: ${requirements}` : ''}
+
+---
+
+위 요구사항에 맞는 완성된 제안서를 작성해주세요.`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-14:streamGenerateContent?alt=sse&key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 8192,
+            }
+          })
+        }
+      );
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error?.message || `HTTP ${res.status}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6).trim();
+          if (data === '[DONE]') continue;
+          try {
+            const json = JSON.parse(data);
+            const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) output.textContent += text;
+          } catch {}
+        }
+      }
+
+      setStatus('done', '✓ 생성 완료');
+
+    } catch (err) {
+      output.textContent = `오류: ${err.message}`;
+      setStatus('error', '✗ 오류 발생');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>✦</span> 제안서 생성';
+    }
+  }
+
+  function copyOutput() {
+    const text = document.getElementById('output').textContent;
+    if (!text || text === '제안서를 생성하면 여기에 표시됩니다.') return;
+    navigator.clipboard.writeText(text).then(() => alert('클립보드에 복사되었습니다.'));
+  }
+
+  function downloadOutput() {
+    const text = document.getElementById('output').textContent;
+    if (!text || text === '제안서를 생성하면 여기에 표시됩니다.') return;
+    const name = document.getElementById('projectName').value.trim() || '제안서';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.txt`;
+    a.click();
+  }
+
+  function clearAll() {
+    document.getElementById('template').value = '';
+    document.getElementById('projectName').value = '';
+    document.getElementById('client').value = '';
+    document.getElementById('requirements').value = '';
+    document.getElementById('charCount').textContent = '0자';
+    document.getElementById('output').textContent = '제안서를 생성하면 여기에 표시됩니다.';
+    document.getElementById('output').classList.add('placeholder');
+    document.getElementById('statusBadge').style.display = 'none';
+    document.getElementById('dropZone').querySelector('p').textContent = '파일을 드래그하거나 클릭하여 업로드';
+  }
+</script>
+</body>
+</html>
